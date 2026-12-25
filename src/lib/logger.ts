@@ -40,9 +40,11 @@ export const redactPaths = [
   // covered here:
   //   text            — tb_type's payload, i.e. whatever gets typed into a
   //                     login form.
+  //   steps[].text    — the same, typed through appium_agent_actions.
   //   capabilities    — appium caps carry app credentials and tb:options.
   //   remoteServerUrl — the injected hub URL embeds key:secret.
   "args.text",
+  "args.steps[*].text",
   "args.capabilities",
   "args.remoteServerUrl",
   "*.remoteServerUrl",

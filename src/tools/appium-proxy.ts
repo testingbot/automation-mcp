@@ -10,10 +10,10 @@
  *     TestingBot hub URL so the agent never has to think about either.
  *   - Upstream upgrades flow in via a dep bump.
  *
- * Trade-off: appium-mcp pulls in ~21 MB of native drivers (XCUITest,
- * UiAutomator2) and ML deps (langchain, transformers). Cost is paid once at
- * install time.
+ * Trade-off: appium-mcp pulls in the native drivers (XCUITest, UiAutomator2)
+ * even though we only use remote sessions. Cost is paid once at install time.
  */
+import { existsSync } from "fs";
 import { createRequire } from "module";
 import path from "path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -128,14 +128,52 @@ export function resolveAppiumMcpEntry(): string {
   return path.join(path.dirname(pkgJsonPath), "dist", "index.js");
 }
 
+/**
+ * Which appium-mcp agent plugin to load. Both add `appium_agent_snapshot`,
+ * `appium_agent_actions` and `appium_agent_scroll`: short element references
+ * instead of full page-source XML, and several steps per call.
+ *   - compact: the agent tools next to every standard tool.
+ *   - focused: the agent tools plus appium-mcp's ten most used standard tools.
+ *   - off: standard tools only.
+ */
+export type AgentMode = "compact" | "focused" | "off";
+const AGENT_MODES: readonly AgentMode[] = ["compact", "focused", "off"];
+export const DEFAULT_AGENT_MODE: AgentMode = "compact";
+
+export function readAgentMode(env: NodeJS.ProcessEnv = process.env): AgentMode {
+  const raw = env.TESTINGBOT_APPIUM_AGENT_MODE?.trim().toLowerCase();
+  if (!raw) return DEFAULT_AGENT_MODE;
+  const mode = AGENT_MODES.find((m) => m === raw);
+  if (!mode) {
+    logger.warn(
+      { env: "TESTINGBOT_APPIUM_AGENT_MODE", value: raw },
+      "Ignoring invalid agent mode; expected compact, focused or off"
+    );
+  }
+  return mode ?? DEFAULT_AGENT_MODE;
+}
+
+/** Arguments for the child process: the entry point plus the agent plugin, if any. */
+export function appiumMcpArgs(mode: AgentMode = readAgentMode()): string[] {
+  const entry = resolveAppiumMcpEntry();
+  if (mode === "off") return [entry];
+  // An absolute path, because appium-mcp resolves package names from the cwd.
+  const plugin = path.join(path.dirname(entry), "experimental", `agent-${mode}.js`);
+  // The plugins are marked experimental upstream, and the child exits when one
+  // fails to load. Losing the agent tools is better than losing all of mobile.
+  if (!existsSync(plugin)) {
+    logger.warn({ plugin }, "appium-mcp agent plugin not found; using standard tools only");
+    return [entry];
+  }
+  return [entry, "--plugin", plugin];
+}
+
 async function defaultSpawn(
   env: Record<string, string>
 ): Promise<{ client: ProxyClientLike; close: () => Promise<void> }> {
-  const appiumEntry = resolveAppiumMcpEntry();
-
   const transport = new StdioClientTransport({
     command: process.execPath, // current node binary
-    args: [appiumEntry],
+    args: appiumMcpArgs(),
     env,
     stderr: "pipe", // capture, don't interleave with ours
   });
@@ -185,6 +223,16 @@ export function applyAgentSteering(name: string, upstreamDescription: string): s
       "**The TestingBot hub URL and credentials are injected for you — do not supply remoteServerUrl, it is not a parameter of this tool.** " +
       'If the app must reach a localhost / private-network backend, add `"tb:options": {"tunnel-identifier": "<id>"}` to the capabilities, naming a running TestingBot Tunnel. ' +
       'Close with `action: "delete"` when done; sessions burn TestingBot minutes.'
+    );
+  }
+  // appium-mcp explains when to prefer the agent tools in its server
+  // instructions, which our clients never see.
+  if (name === "appium_agent_snapshot") {
+    return (
+      "Preferred way to read a native app screen: much smaller than appium_get_page_source. " +
+      "Returns a snapshot ID and short element refs for appium_agent_actions and appium_agent_scroll. " +
+      "Native context only; use the standard appium_* tools inside a WebView. " +
+      upstreamDescription
     );
   }
   return upstreamDescription;
@@ -272,6 +320,12 @@ export async function addAppiumProxyTools(
   const env: Record<string, string> = {
     ...filterEnv(process.env),
     REMOTE_SERVER_URL_ALLOW_REGEX: ALLOW_REGEX,
+    // We don't proxy MCP Apps, so appium-mcp would fall back to appending its
+    // HTML viewers to results, repeating the page source or screenshot.
+    NO_UI: process.env.NO_UI || "true",
+    // The allow-regex only covers the URL we pass in. Direct connect would let a
+    // session response move later requests, credentials included, to another host.
+    REMOTE_SERVER_ENABLE_DIRECT_CONNECT: process.env.REMOTE_SERVER_ENABLE_DIRECT_CONNECT || "false",
   };
 
   const spawnFn = options.spawn ?? defaultSpawn;

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import addAppiumProxyTools, {
   buildRemoteServerUrl,
   applyAgentSteering,
@@ -7,8 +7,11 @@ import addAppiumProxyTools, {
   DEFAULT_CALL_TIMEOUT_MS,
   DEFAULT_SESSION_CREATE_TIMEOUT_MS,
   HIDDEN_TOOLS,
+  appiumMcpArgs,
+  readAgentMode,
   CREDENTIAL_ENV_NAMES,
 } from "../../src/tools/appium-proxy.js";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { ProxyCallOptions, ProxyClientLike } from "../../src/lib/types.js";
 
@@ -289,6 +292,48 @@ describe("addAppiumProxyTools", () => {
     );
   });
 
+  describe("child env defaults", () => {
+    const names = ["NO_UI", "REMOTE_SERVER_ENABLE_DIRECT_CONNECT"] as const;
+
+    async function childEnv() {
+      const fake = makeFakeChild();
+      let received: Record<string, string> = {};
+      await addAppiumProxyTools(serverMock, config, {
+        spawn: async (env) => {
+          received = env;
+          return { client: fake.client, close: async () => {} };
+        },
+      });
+      return received;
+    }
+
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("turns off embedded HTML viewers and direct connect", async () => {
+      // Blank counts as unset: appium-mcp refuses to start on an empty boolean.
+      for (const name of names) vi.stubEnv(name, "");
+      expect(await childEnv()).toMatchObject({
+        NO_UI: "true",
+        REMOTE_SERVER_ENABLE_DIRECT_CONNECT: "false",
+      });
+    });
+
+    it("keeps values the operator set", async () => {
+      vi.stubEnv("NO_UI", "false");
+      vi.stubEnv("REMOTE_SERVER_ENABLE_DIRECT_CONNECT", "true");
+      expect(await childEnv()).toMatchObject({
+        NO_UI: "false",
+        REMOTE_SERVER_ENABLE_DIRECT_CONNECT: "true",
+      });
+    });
+  });
+
+  it("tells the agent when to prefer the agent snapshot", () => {
+    const desc = applyAgentSteering("appium_agent_snapshot", "Native rows.");
+    expect(desc).toContain("Preferred way to read a native app screen");
+    expect(desc).toContain("Native rows.");
+  });
+
   it("strips TestingBot credentials from the child's inherited env", async () => {
     process.env.TESTINGBOT_KEY = "leaky-key";
     process.env.TESTINGBOT_SECRET = "leaky-secret";
@@ -458,5 +503,34 @@ describe("callOptionsFor", () => {
     const opts = callOptionsFor("appium_session_management", { action: "create" }, {});
     expect(opts.resetTimeoutOnProgress).toBe(true);
     expect(opts.maxTotalTimeout).toBe(opts.timeout);
+  });
+});
+
+describe("agent mode", () => {
+  it("defaults to compact, also for blank and invalid values", () => {
+    for (const value of [undefined, "", "  ", "nonsense"]) {
+      expect(readAgentMode({ TESTINGBOT_APPIUM_AGENT_MODE: value })).toBe("compact");
+    }
+  });
+
+  it("accepts every mode, ignoring case and whitespace", () => {
+    expect(readAgentMode({ TESTINGBOT_APPIUM_AGENT_MODE: " Focused " })).toBe("focused");
+    expect(readAgentMode({ TESTINGBOT_APPIUM_AGENT_MODE: "off" })).toBe("off");
+  });
+
+  // Fails when an appium-mcp upgrade moves or removes these experimental plugins.
+  it.each(["compact", "focused"] as const)(
+    "loads the %s plugin bundled with appium-mcp",
+    (mode) => {
+      const [entry, flag, plugin] = appiumMcpArgs(mode);
+      expect(existsSync(entry)).toBe(true);
+      expect(flag).toBe("--plugin");
+      expect(plugin).toContain(`agent-${mode}.js`);
+      expect(existsSync(plugin)).toBe(true);
+    }
+  );
+
+  it("loads no plugin when off", () => {
+    expect(appiumMcpArgs("off")).toHaveLength(1);
   });
 });

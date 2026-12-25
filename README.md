@@ -29,6 +29,14 @@ Every active browser session has a built-in idle reaper (4 min default) and a se
 
 The full [`appium-mcp`](https://github.com/appium/appium-mcp) tool surface — ~30 `appium_*` tools including `appium_session_management`, `appium_gesture`, `appium_set_value`, `appium_screenshot`, `appium_find_element`, `appium_app_lifecycle`, `appium_perform_actions`, and more — is proxied straight through. The agent calls them by name; we forward each call to a bundled `appium-mcp` child process over MCP.
 
+For native apps, three compact agent tools come with it: `appium_agent_snapshot` lists the controls on screen as short references, `appium_agent_actions` runs up to eight taps, text entries or gestures on those references in one call, and `appium_agent_scroll` scrolls until a label appears. They use far fewer tokens than reading the full page source. appium-mcp still marks them experimental. Choose the tool set with `TESTINGBOT_APPIUM_AGENT_MODE`:
+
+| Value | Tools |
+| --- | --- |
+| `compact` (default) | The agent tools next to all standard `appium_*` tools |
+| `focused` | The agent tools plus appium-mcp's ten most used standard tools, for a smaller tool list |
+| `off` | Standard `appium_*` tools only |
+
 We pre-inject two things for every session-create call:
 
 - **`remoteServerUrl`** = the credentialed TestingBot Appium hub URL (`https://<key>:<secret>@hub.testingbot.com/wd/hub`)
@@ -38,9 +46,16 @@ So the agent only needs to call `appium_session_management(action: "create", cap
 
 Device provisioning is slow — a free real iPhone can take minutes — so proxied calls get generous request timeouts instead of the MCP SDK's 60 s default: 10 min for `appium_session_management` creates, 2 min for everything else. Override with `TESTINGBOT_APPIUM_SESSION_TIMEOUT_MS` and `TESTINGBOT_APPIUM_TIMEOUT_MS` (milliseconds).
 
+Two `appium-mcp` settings have different defaults here. Set the variable yourself to override them:
+
+- `NO_UI=true` leaves appium-mcp's HTML viewers out of tool results. This server doesn't render them, and they repeat the page source or screenshot.
+- `REMOTE_SERVER_ENABLE_DIRECT_CONNECT=false` keeps every request of a session on TestingBot's hub.
+
 > Mobile tools won't appear if the bundled `appium-mcp` package fails to start (e.g. its native deps can't be loaded). Browser tools work independently.
 
 ## Install
+
+Requires Node.js 22.23.4+, 24.22.1+ or 26.12.1+ (even-numbered releases only), the versions `appium-mcp` supports.
 
 One MCP, two surfaces:
 
@@ -67,7 +82,7 @@ Example Claude Desktop config:
 
 That's it. No second MCP, no extra env vars.
 
-> **Heads-up on install size.** Bundling `appium-mcp` brings in its full mobile-driver stack — XCUITest, UiAutomator2, langchain, and a few hundred MB of dependencies. First `npm install` will take longer than a typical MCP server. The cost is paid once.
+> **Heads-up on install size.** Bundling `appium-mcp` brings in its full mobile-driver stack — XCUITest, UiAutomator2, and a few hundred MB of dependencies. First `npm install` will take longer than a typical MCP server. The cost is paid once.
 
 ## Composed as a library
 
@@ -138,7 +153,7 @@ Behind the scenes for mobile, the agent:
 - **TestingBot kills sessions at ~5 min idle.** Our reaper closes browser sessions at 4 min so the close is clean instead of disconnect-on-next-call.
 - **WebDriver throughout.** Browser sessions use the same protocol TestingBot is native to, so Chrome, Edge, Safari, and Firefox all work without a per-browser code path. Mobile uses WebDriver too via Appium.
 - **Live view URL leaks an MD5 hash.** Don't paste it in public places — anyone with the URL can watch your session.
-- **Mobile traffic is locked to TestingBot's hub.** We set `REMOTE_SERVER_URL_ALLOW_REGEX` in the appium-mcp child's env to a strict regex; the child will refuse any `remoteServerUrl` pointing elsewhere, even if the agent supplies one.
+- **Mobile traffic is locked to TestingBot's hub.** We set `REMOTE_SERVER_URL_ALLOW_REGEX` in the appium-mcp child's env to a strict regex; the child will refuse any `remoteServerUrl` pointing elsewhere, even if the agent supplies one. Direct connect is off by default, so a session can't be moved to another host.
 
 ## Development
 

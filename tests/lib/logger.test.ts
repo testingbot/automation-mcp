@@ -5,7 +5,12 @@ import { redactPaths } from "../../src/lib/logger.js";
 describe("logger redaction", () => {
   // server-factory's CallTool handler logs `{ tool, args }` wholesale on every
   // call, so any tool argument that can carry a secret must be redacted.
-  const sensitiveArgs = ["args.text", "args.capabilities", "args.remoteServerUrl"];
+  const sensitiveArgs = [
+    "args.text",
+    "args.steps[*].text",
+    "args.capabilities",
+    "args.remoteServerUrl",
+  ];
 
   it.each(sensitiveArgs)("redacts %s", (path) => {
     expect(redactPaths).toContain(path);
