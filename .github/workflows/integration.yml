@@ -40,10 +40,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      # --allow-git=all: recent npm blocks transitive git dependencies by
-      # default, and appium-mcp pins applesign's fs-walk to a GitHub ref.
       - name: Install dependencies
-        run: npm ci --allow-git=all
+        run: npm ci
 
       # Fail loudly rather than silently skipping every test: the suites
       # self-skip without credentials, which would otherwise report a green run

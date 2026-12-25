@@ -55,6 +55,16 @@ describeOrSkip("appium-mcp child process", () => {
     expect(registered).toContain("appium_session_management");
   });
 
+  it("exposes the compact agent tools by default", () => {
+    expect(registered).toEqual(
+      expect.arrayContaining([
+        "appium_agent_snapshot",
+        "appium_agent_actions",
+        "appium_agent_scroll",
+      ])
+    );
+  });
+
   it("hides every local-device tool", () => {
     for (const hidden of HIDDEN_TOOLS) {
       expect(registered, `${hidden} should not be published`).not.toContain(hidden);

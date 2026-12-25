@@ -24,7 +24,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1"
   },
   "repository": {
     "type": "git",
@@ -65,27 +65,24 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "appium-mcp": "^1.99.3",
+    "appium-mcp": "^3.5.8",
     "dotenv": "^16.4.5",
     "pino": "^9.6.0",
     "pino-pretty": "^13.0.0",
     "testingbot-api": "^1.1.0",
-    "webdriver": "^9.27.1",
+    "webdriver": "^9.30.0",
     "zod": "^4.6.7"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2",
-    "mocha": {
-      ".": "^11.8.0",
-      "diff": "^8.0.3",
-      "serialize-javascript": "^7.1.0"
-    },
     "applesign": {
       "uuid": "^11.1.1"
     },
     "qs": "^6.16.0",
     "morgan": "^1.12.1",
-    "@puppeteer/browsers": "^3.2.2"
+    "@puppeteer/browsers": "^3.2.2",
+    "axios": "^1.23.0",
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

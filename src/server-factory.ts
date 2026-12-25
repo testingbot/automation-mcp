@@ -95,8 +95,8 @@ export class AutomationMcpServer {
   }
 
   public async preflight(): Promise<void> {
-    // Must match `engines.node` in package.json.
-    const required = 20;
+    // Must match the lowest major in package.json's `engines.node`.
+    const required = 22;
     const major = Number(process.versions.node.split(".")[0]);
     if (!Number.isFinite(major) || major < required) {
       throw new Error(`Node.js ${required}+ required; running ${process.versions.node}.`);

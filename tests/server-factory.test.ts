@@ -60,7 +60,7 @@ describe("AutomationMcpServer", () => {
   }
 
   it("passes preflight with a supported Node version and valid credentials", async () => {
-    setNodeVersion("20.10.0");
+    setNodeVersion("22.23.4");
     const server = new AutomationMcpServer(testingBotApi, config);
     await expect(server.preflight()).resolves.toBeUndefined();
     expect(testingBotApi.getUserInfo).toHaveBeenCalledOnce();
@@ -69,19 +69,19 @@ describe("AutomationMcpServer", () => {
   it("rejects unsupported Node versions before hitting the API", async () => {
     setNodeVersion("16.20.0");
     const server = new AutomationMcpServer(testingBotApi, config);
-    await expect(server.preflight()).rejects.toThrow(/Node\.js 20\+ required/);
+    await expect(server.preflight()).rejects.toThrow(/Node\.js 22\+ required/);
     expect(testingBotApi.getUserInfo).not.toHaveBeenCalled();
   });
 
   it("enforces the same Node floor that package.json declares", async () => {
     // The runtime gate and engines.node must not drift apart.
-    setNodeVersion("18.20.0");
+    setNodeVersion("20.20.0");
     const server = new AutomationMcpServer(testingBotApi, config);
-    await expect(server.preflight()).rejects.toThrow(/Node\.js 20\+ required/);
+    await expect(server.preflight()).rejects.toThrow(/Node\.js 22\+ required/);
   });
 
   it("rejects when api_key is missing", async () => {
-    setNodeVersion("20.10.0");
+    setNodeVersion("22.23.4");
     const server = new AutomationMcpServer(testingBotApi, {
       "testingbot-key": "",
       "testingbot-secret": "s",
@@ -91,7 +91,7 @@ describe("AutomationMcpServer", () => {
   });
 
   it("rejects when api_secret is missing", async () => {
-    setNodeVersion("20.10.0");
+    setNodeVersion("22.23.4");
     const server = new AutomationMcpServer(testingBotApi, {
       "testingbot-key": "k",
       "testingbot-secret": "",
@@ -100,7 +100,7 @@ describe("AutomationMcpServer", () => {
   });
 
   it("wraps credential-check failures with a clear message", async () => {
-    setNodeVersion("20.10.0");
+    setNodeVersion("22.23.4");
     testingBotApi.getUserInfo.mockRejectedValue(new Error("401 Unauthorized"));
     const server = new AutomationMcpServer(testingBotApi, config);
     await expect(server.preflight()).rejects.toThrow(/credential check failed.*401 Unauthorized/);
@@ -120,7 +120,7 @@ describe("AutomationMcpServer", () => {
   });
 
   it("run() spawns the proxy and registers proxied appium tools alongside local ones", async () => {
-    setNodeVersion("20.10.0");
+    setNodeVersion("22.23.4");
     const server = new AutomationMcpServer(testingBotApi, config, {
       appiumSpawn: fakeSpawn(["appium_session_management", "appium_gesture"]),
     });
@@ -133,7 +133,7 @@ describe("AutomationMcpServer", () => {
   });
 
   async function startedServer() {
-    setNodeVersion("20.10.0");
+    setNodeVersion("22.23.4");
     const server = new AutomationMcpServer(testingBotApi, config, {
       appiumSpawn: fakeSpawn(["appium_gesture"]),
     });
