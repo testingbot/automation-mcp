@@ -1,6 +1,6 @@
 {
   "name": "@testingbot/automation-mcp",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "MCP server that lets AI agents drive remote browsers and devices on TestingBot's grid.",
   "type": "module",
   "main": "dist/register.js",
@@ -65,7 +65,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "appium-mcp": "^3.5.8",
+    "appium-mcp": "~3.5.8",
     "dotenv": "^16.4.5",
     "pino": "^9.6.0",
     "pino-pretty": "^13.0.0",
@@ -82,7 +82,16 @@
     "morgan": "^1.12.1",
     "@puppeteer/browsers": "^3.2.2",
     "axios": "^1.23.0",
-    "semver": "^7.8.6"
+    "semver": "^7.8.6",
+    "@wdio/config": {
+      "glob": "^14.0.9"
+    },
+    "@appium/support": {
+      "glob": "^14.0.9"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.8"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
